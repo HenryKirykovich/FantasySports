@@ -30,6 +30,13 @@ public class ApiKeyMiddleware
             return;
         }
 
+        // The page loads /config.js before it knows the key, so this one file is open
+        if (context.Request.Path.Equals("/config.js", StringComparison.OrdinalIgnoreCase))
+        {
+            await _next(context);
+            return;
+        }
+
         // The browser sends OPTIONS (CORS "preflight") before some requests,
         // and that request never has our header, so I let it pass
         if (HttpMethods.IsOptions(context.Request.Method))
