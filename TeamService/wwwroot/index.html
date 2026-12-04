@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fantasy Sports Team Management</title>
+    <style>
+        :root {
+            --green: #2e7d32; --green-light: #e8f5e9;
+            --red: #c62828; --red-light: #ffebee;
+            --gray: #f4f6f8; --border: #dde3ea; --text: #24303d; --muted: #6b7785;
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: var(--gray); color: var(--text); }
+        header { background: var(--green); color: #fff; padding: 24px 16px; text-align: center; }
+        header h1 { margin: 0 0 4px; font-size: 26px; }
+        header p { margin: 0; opacity: .9; }
+        main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 40px; }
+        .status-bar { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+        .status { background: #fff; border: 1px solid var(--border); border-radius: 20px; padding: 6px 14px; font-size: 14px; }
+        .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #bbb; margin-right: 6px; }
+        .dot.up { background: #43a047; } .dot.down { background: #e53935; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+        section { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 18px; }
+        section h2 { margin: 0 0 4px; font-size: 19px; }
+        .owner { color: var(--muted); font-size: 13px; margin-bottom: 12px; }
+        form, .row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+        input { flex: 1; min-width: 90px; padding: 9px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px; }
+        button { padding: 9px 14px; border: none; border-radius: 6px; background: var(--green); color: #fff; font-size: 14px; cursor: pointer; }
+        button:hover { filter: brightness(1.1); }
+        button.secondary { background: #546e7a; }
+        .results { margin-top: 10px; font-size: 14px; }
+        .msg { padding: 8px 10px; border-radius: 6px; margin-bottom: 8px; }
+        .msg.ok { background: var(--green-light); color: var(--green); }
+        .msg.err { background: var(--red-light); color: var(--red); }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+        th { background: var(--gray); font-weight: 600; }
+        footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 24px; }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Fantasy Sports Team Management</h1>
+    <p>Manage your teams, draft players, and track performance</p>
+</header>
+
+<main>
+    <div class="status-bar">
+        <span class="status"><span class="dot" id="dot-team"></span>Team Service</span>
+        <span class="status"><span class="dot" id="dot-player"></span>Player Service</span>
+        <span class="status"><span class="dot" id="dot-perf"></span>Performance Service</span>
+        <button class="secondary" onclick="checkServices()">Refresh status</button>
+    </div>
+
+    <div class="grid">
+        <!-- TEAM SERVICE -->
+        <section>
+            <h2>Team Management</h2>
+            <div class="owner">Team Service</div>
+            <form id="create-team-form">
+                <input type="text" id="team-name" placeholder="New team name" required>
+                <button type="submit">Create Team</button>
+            </form>
+            <div class="row">
+                <button class="secondary" onclick="listTeams()">List Teams</button>
+            </div>
+            <div class="row">
+                <input type="number" id="roster-team-id" placeholder="Team ID">
+                <button onclick="viewRoster()">View Roster</button>
+            </div>
+            <div class="results" id="team-results"></div>
+        </section>
+
+        <!-- PLAYER SERVICE -->
+        <section>
+            <h2>Player Management</h2>
+            <div class="owner">Player Service</div>
+            <div class="row">
+                <button class="secondary" onclick="listPlayers()">List Players</button>
+            </div>
+            <form id="draft-player-form">
+                <input type="number" id="player-id" placeholder="Player ID" required>
+                <input type="number" id="team-id" placeholder="Team ID" required>
+                <button type="submit">Draft Player</button>
+            </form>
+            <form id="release-player-form">
+                <input type="number" id="release-player-id" placeholder="Player ID" required>
+                <button type="submit">Release Player</button>
+            </form>
+            <div class="results" id="player-results"></div>
+        </section>
+
+        <!-- PERFORMANCE SERVICE -->
+        <section>
+            <h2>Performance Tracking</h2>
+            <div class="owner">Performance Service</div>
+            <div class="row">
+                <button onclick="simulate()">Simulate Competition</button>
+                <button class="secondary" onclick="viewStats()">View Stats</button>
+            </div>
+            <div class="results" id="competition-results"></div>
+        </section>
+    </div>
+
+    <footer>Leaderboard Service is optional and not part of this project (we implement 3 of 4 services).</footer>
+</main>
+
+<script>
+    // ===== Configuration =====
+    // Local testing: https://localhost:7001 / 7002 / 7003
+    // After publishing: replace with the Azure App Service URLs (see docs/ENDPOINTS.md)
+    const TEAM_URL        = "https://localhost:7001";
+    const PLAYER_URL      = "https://localhost:7002";
+    const PERFORMANCE_URL = "https://localhost:7003";
+
+    // Demo API key. NOTE: a key inside browser JavaScript is visible to anyone.
+    // This is acceptable only for a class demo; real apps use user login (e.g. Entra ID / JWT).
+    const API_KEY = "";
+
+    // ===== Helpers =====
+    async function api(method, url, body) {
+        const headers = { "X-Api-Key": API_KEY };
+        if (body !== undefined) headers["Content-Type"] = "application/json";
+
+        let response;
+        try {
+            response = await fetch(url, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+        } catch {
+            // Network error: service is down or the URL is wrong
+            throw new Error(`Service is not reachable: ${url}`);
+        }
+
+        const text = await response.text();
+        let data = null;
+        try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+
+        if (!response.ok) {
+            const message = (data && data.error) ? data.error : `${response.status} ${response.statusText}`;
+            throw new Error(message);
+        }
+        return data;
+    }
+
+    function escapeHtml(value) {
+        return String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function show(targetId, html) { document.getElementById(targetId).innerHTML = html; }
+    function ok(text) { return `<div class="msg ok">${escapeHtml(text)}</div>`; }
+    function err(text) { return `<div class="msg err">${escapeHtml(text)}</div>`; }
+
+    function table(rows, columns) {
+        if (!rows || rows.length === 0) return "<p>No data yet.</p>";
+        const head = columns.map(c => `<th>${escapeHtml(c.label)}</th>`).join("");
+        const body = rows.map(r => `<tr>${columns.map(c => `<td>${escapeHtml(c.value(r))}</td>`).join("")}</tr>`).join("");
+        return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+    }
+
+    const teamColumns = [
+        { label: "ID", value: t => t.teamId },
+        { label: "Team", value: t => t.teamName },
+        { label: "Players", value: t => t.playerCount }
+    ];
+    const playerColumns = [
+        { label: "ID", value: p => p.playerId },
+        { label: "Name", value: p => p.name },
+        { label: "Pos", value: p => p.position },
+        { label: "Team", value: p => p.isDrafted ? p.teamId : "Free agent" }
+    ];
+    const statColumns = [
+        { label: "Player", value: s => s.playerId },
+        { label: "Team", value: s => s.teamId ?? "-" },
+        { label: "Points", value: s => s.points },
+        { label: "Date", value: s => new Date(s.competitionDate).toLocaleString() }
+    ];
+
+    // ===== Team Service =====
+    document.getElementById("create-team-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const teamName = document.getElementById("team-name").value;
+        try {
+            const team = await api("POST", `${TEAM_URL}/teams`, { teamName });
+            show("team-results", ok(`Team "${team.teamName}" created with ID ${team.teamId}.`));
+            e.target.reset();
+        } catch (ex) { show("team-results", err(ex.message)); }
+    });
+
+    async function listTeams() {
+        try { show("team-results", table(await api("GET", `${TEAM_URL}/teams`), teamColumns)); }
+        catch (ex) { show("team-results", err(ex.message)); }
+    }
+
+    // Roster: Team Service calls Player Service behind the scenes
+    async function viewRoster() {
+        const id = document.getElementById("roster-team-id").value;
+        if (!id) { show("team-results", err("Enter a team ID first.")); return; }
+        try {
+            const roster = await api("GET", `${TEAM_URL}/teams/${id}/roster`);
+            let html = ok(`Roster of "${roster.team.teamName}"`);
+            if (!roster.playerServiceAvailable) html += err(roster.message);
+            html += table(roster.players, playerColumns);
+            show("team-results", html);
+        } catch (ex) { show("team-results", err(ex.message)); }
+    }
+
+    // ===== Player Service =====
+    async function listPlayers() {
+        try { show("player-results", table(await api("GET", `${PLAYER_URL}/players`), playerColumns)); }
+        catch (ex) { show("player-results", err(ex.message)); }
+    }
+
+    document.getElementById("draft-player-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const playerId = Number(document.getElementById("player-id").value);
+        const teamId = Number(document.getElementById("team-id").value);
+        try {
+            const player = await api("POST", `${PLAYER_URL}/players/draft`, { playerId, teamId });
+            show("player-results", ok(`${player.name} drafted to team ${player.teamId}.`));
+            e.target.reset();
+        } catch (ex) { show("player-results", err(ex.message)); }
+    });
+
+    document.getElementById("release-player-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const playerId = Number(document.getElementById("release-player-id").value);
+        try {
+            const player = await api("POST", `${PLAYER_URL}/players/release`, { playerId });
+            show("player-results", ok(`${player.name} released and is now a free agent.`));
+            e.target.reset();
+        } catch (ex) { show("player-results", err(ex.message)); }
+    });
+
+    // ===== Performance Service =====
+    async function simulate() {
+        try {
+            const result = await api("POST", `${PERFORMANCE_URL}/competitions/simulate`);
+            const stats = result.results ?? result;
+            show("competition-results", ok("Competition simulated.") + table(stats, statColumns));
+        } catch (ex) { show("competition-results", err(ex.message)); }
+    }
+
+    async function viewStats() {
+        try { show("competition-results", table(await api("GET", `${PERFORMANCE_URL}/stats`), statColumns)); }
+        catch (ex) { show("competition-results", err(ex.message)); }
+    }
+
+    // ===== Service status (shows that each service runs independently) =====
+    async function ping(url, dotId) {
+        const dot = document.getElementById(dotId);
+        try { await api("GET", url); dot.className = "dot up"; }
+        catch { dot.className = "dot down"; }
+    }
+
+    function checkServices() {
+        ping(`${TEAM_URL}/teams`, "dot-team");
+        ping(`${PLAYER_URL}/players`, "dot-player");
+        ping(`${PERFORMANCE_URL}/stats`, "dot-perf");
+    }
+
+    checkServices();
+</script>
+</body>
+</html>

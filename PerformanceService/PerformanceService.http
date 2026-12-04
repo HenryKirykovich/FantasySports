@@ -1,0 +1,14 @@
+@host = https://localhost:7003
+@apiKey = local-dev
+
+### Simulate a competition (calls Player Service)
+POST {{host}}/competitions/simulate
+X-Api-Key: {{apiKey}}
+
+### All stats
+GET {{host}}/stats
+X-Api-Key: {{apiKey}}
+
+### Stats for player 1
+GET {{host}}/stats/player/1
+X-Api-Key: {{apiKey}}

@@ -1,0 +1,41 @@
+# Test requests for Team Service (Visual Studio: click "Send request").
+# Locally the API key is empty, so the X-Api-Key header is ignored.
+@host = https://localhost:7001
+@apiKey = local-dev
+
+### Create a team
+POST {{host}}/teams
+Content-Type: application/json
+X-Api-Key: {{apiKey}}
+
+{ "teamName": "Bellevue Eagles" }
+
+### List teams
+GET {{host}}/teams
+X-Api-Key: {{apiKey}}
+
+### Get one team
+GET {{host}}/teams/1
+X-Api-Key: {{apiKey}}
+
+### Rename a team
+PUT {{host}}/teams/1
+Content-Type: application/json
+X-Api-Key: {{apiKey}}
+
+{ "teamName": "Bellevue Hawks" }
+
+### Roster (calls Player Service)
+GET {{host}}/teams/1/roster
+X-Api-Key: {{apiKey}}
+
+### Notification (normally sent by Player Service)
+POST {{host}}/teams/notifications
+Content-Type: application/json
+X-Api-Key: {{apiKey}}
+
+{ "playerId": 1, "teamId": 1, "action": "drafted" }
+
+### Delete a team
+DELETE {{host}}/teams/1
+X-Api-Key: {{apiKey}}

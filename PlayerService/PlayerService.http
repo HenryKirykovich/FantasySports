@@ -1,0 +1,32 @@
+@host = https://localhost:7002
+@apiKey = local-dev
+
+### All players
+GET {{host}}/players
+X-Api-Key: {{apiKey}}
+
+### Players of team 1
+GET {{host}}/players?teamId=1
+X-Api-Key: {{apiKey}}
+
+### Drafted players only
+GET {{host}}/players?drafted=true
+X-Api-Key: {{apiKey}}
+
+### One player
+GET {{host}}/players/1
+X-Api-Key: {{apiKey}}
+
+### Draft player 1 to team 1
+POST {{host}}/players/draft
+Content-Type: application/json
+X-Api-Key: {{apiKey}}
+
+{ "playerId": 1, "teamId": 1 }
+
+### Release player 1
+POST {{host}}/players/release
+Content-Type: application/json
+X-Api-Key: {{apiKey}}
+
+{ "playerId": 1 }
