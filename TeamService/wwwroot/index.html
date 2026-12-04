@@ -106,17 +106,18 @@
     <footer>Leaderboard Service is optional and not part of this project (we implement 3 of 4 services).</footer>
 </main>
 
+<script src="config.js"></script>
 <script>
     // ===== Configuration =====
-    // Local testing: https://localhost:7001 / 7002 / 7003
-    // After publishing: replace with the Azure App Service URLs (see docs/ENDPOINTS.md)
-    const TEAM_URL        = "https://localhost:7001";
-    const PLAYER_URL      = "https://localhost:7002";
-    const PERFORMANCE_URL = "https://localhost:7003";
-
-    // Demo API key. NOTE: a key inside browser JavaScript is visible to anyone.
-    // This is acceptable only for a class demo; real apps use user login (e.g. Entra ID / JWT).
-    const API_KEY = "";
+    // URLs and the API key come from Team Service settings via /config.js
+    // (locally: appsettings.Development.json, in Azure: App Service settings).
+    // Fallbacks below are only for local testing if config.js is missing.
+    // NOTE: the key is visible in the browser; acceptable only for a class demo.
+    const APP_CONFIG = window.APP_CONFIG || {};
+    const TEAM_URL        = APP_CONFIG.teamUrl ?? "";
+    const PLAYER_URL      = APP_CONFIG.playerUrl || "https://localhost:7002";
+    const PERFORMANCE_URL = APP_CONFIG.performanceUrl || "https://localhost:7003";
+    const API_KEY         = APP_CONFIG.apiKey || "";
 
     // ===== Helpers =====
     async function api(method, url, body) {

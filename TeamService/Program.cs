@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using TeamService.Clients;
 using TeamService.Data;
@@ -60,7 +61,24 @@ app.UseHttpsRedirection();
 app.UseDefaultFiles();                 // opening "/" shows index.html
 app.UseStaticFiles();                  // index.html from wwwroot, goes BEFORE the API key check, so the page opens without a key
 app.UseCors("AllowAll");
-app.UseMiddleware<ApiKeyMiddleware>(); // every API request after this point needs X-Api-Key
+app.UseMiddleware<ApiKeyMiddleware>(); // every API request after this point needs X-Api-Key (except /config.js)
+
+// /config.js gives the web page the service URLs and the API key from settings.
+// This way nothing is hardcoded in index.html or pushed to GitHub:
+// locally it reads appsettings.Development.json, in Azure the App Service settings.
+// (The key still ends up in the browser, which is OK only for a class demo.)
+app.MapGet("/config.js", (IConfiguration config) =>
+{
+    var settings = new
+    {
+        teamUrl = "",   // empty = same site, the page is hosted by Team Service
+        playerUrl = config["Services:PlayerService"] ?? "",
+        performanceUrl = config["Services:PerformanceService"] ?? "",
+        apiKey = config["ApiKey"] ?? ""
+    };
+    return Results.Content($"window.APP_CONFIG = {JsonSerializer.Serialize(settings)};", "application/javascript");
+});
+
 app.MapControllers();
 
 app.Run();
