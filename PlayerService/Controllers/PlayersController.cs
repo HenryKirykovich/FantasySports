@@ -29,7 +29,21 @@ public class PlayersController : ControllerBase
     public async Task<ActionResult<IEnumerable<Player>>> GetAll([FromQuery] int? teamId, [FromQuery] bool? drafted)
     {
         // TODO (Brooks): filter by teamId and drafted when they are given
-        return await _db.Players.OrderBy(p => p.PlayerId).ToListAsync();
+        var query = _db.Players.AsQueryable();
+
+        if (teamId.HasValue)
+        {
+            query = query.Where(p => p.TeamId == teamId.Value);
+        }
+
+        if (drafted.HasValue)
+        {
+            query = query.Where(p => p.IsDrafted == drafted.Value);
+        }
+
+        return await query
+            .OrderBy(p => p.PlayerId)
+            .ToListAsync();
     }
 
     // GET /players/3
@@ -37,7 +51,17 @@ public class PlayersController : ControllerBase
     public async Task<ActionResult<Player>> GetById(int id)
     {
         // TODO (Brooks): return 404 with { error } if not found
-        return StatusCode(501, new { error = "Not implemented yet" });
+        var player = await _db.Players.SingleOrDefaultAsync(p => p.PlayerId == id);
+
+        if (player == null)
+        {
+            return NotFound(new
+            {
+                error = $"The player with the id {id} could not be found. Sorry!"
+            });
+        }
+
+        return Ok(player);
     }
 
     // POST /players/draft   body: { "playerId": 3, "teamId": 1 }
@@ -52,7 +76,72 @@ public class PlayersController : ControllerBase
         // 4. Notify Team Service: await _teams.NotifyAsync(player.PlayerId, request.TeamId, "drafted")
         //    (wrap in try/catch: the draft is already saved, just log a warning if Team Service is down)
         // 5. Return Ok(player)
-        return StatusCode(501, new { error = "Not implemented yet" });
+        var player = await _db.Players.SingleOrDefaultAsync(p => p.PlayerId == request.PlayerId);
+
+        if (player == null)
+        {
+            return StatusCode(404, new
+            {
+                error = $"We could not find the player with the id {request.PlayerId}. Sorry."
+            });
+        }
+
+        if (player.IsDrafted)
+        {
+            return StatusCode(400, new
+            {
+                error = $"That player has been drafted already."
+            });
+        }
+
+        try
+        {
+            bool teamIsThere = await _teams.TeamExistsAsync(request.TeamId);
+
+            if (!teamIsThere)
+            {
+                return StatusCode(400, new
+                {
+                    error = $"Sorry, but we could not find the team with the id {request.TeamId}"
+                });
+            }
+        }
+        catch (HttpRequestException)
+        {
+            return StatusCode(503, new
+            {
+                error = "Team Service is unavailable at this time. Please try again later."
+            });
+        }
+        catch (TaskCanceledException)
+        {
+            return StatusCode(503, new
+            {
+                error = "Team Service is unavailable at this moment. We apologize for the inconvenience."
+            });
+        }
+
+        player.IsDrafted = true;
+        player.TeamId = request.TeamId;
+
+        await _db.SaveChangesAsync();
+
+        try
+        {
+            await _teams.NotifyAsync(
+                player.PlayerId,
+                request.TeamId,
+                "drafted");
+        }
+        catch  (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Failed to notify Team Service for Player {PlayerId}",
+                player.PlayerId);
+        }
+
+        return Ok(player);
     }
 
     // POST /players/release   body: { "playerId": 3 }
@@ -64,6 +153,46 @@ public class PlayersController : ControllerBase
         // 2. Remember old TeamId, set IsDrafted = false, TeamId = null, SaveChangesAsync
         // 3. Notify Team Service with action "released" (try/catch, log warning on failure)
         // 4. Return Ok(player)
-        return StatusCode(501, new { error = "Not implemented yet" });
+        var player = await _db.Players.SingleOrDefaultAsync(p => p.PlayerId == request.PlayerId);
+
+        if (player == null)
+        {
+            return StatusCode(404, new
+            {
+                error = $"The Player with the id {request.PlayerId} could not be found. Sorry about that."
+            });
+        }
+
+        if (!player.IsDrafted)
+        {
+            return StatusCode(400, new
+            {
+                error = "That player is not drafted as of now."
+            });
+        }
+
+        int? pastTeamId = player.TeamId;
+
+        player.IsDrafted = false;
+        player.TeamId = null;
+
+        await _db.SaveChangesAsync();
+
+        try
+        {
+            await _teams.NotifyAsync(
+                player.PlayerId,
+                pastTeamId.Value,
+                "released");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "We failed to notify Team Service for player {PlayerId}",
+                player.PlayerId);
+        }
+
+        return Ok(player);
     }
 }
