@@ -27,7 +27,12 @@ public class StatsController : ControllerBase
     [HttpGet("player/{playerId:int}")]
     public async Task<ActionResult<IEnumerable<PerformanceStat>>> GetByPlayer(int playerId)
     {
-        // TODO (teammate 3): filter by playerId
-        return StatusCode(501, new { error = "Not implemented yet" });
+        // Note for Breshna (done by Henry): this TODO was still open, so the endpoint
+        // returned 501. It should work like GetAll above, just filtered by playerId
+        // with .Where(...), newest first.
+        return await _db.PerformanceStats
+            .Where(s => s.PlayerId == playerId)
+            .OrderByDescending(s => s.CompetitionDate)
+            .ToListAsync();
     }
 }

@@ -64,6 +64,46 @@ public class PlayersController : ControllerBase
         return Ok(player);
     }
 
+    // POST /players   body: { "name": "Alex Green", "position": "WR" }
+    // Added by Henry: lets us add new players to the pool from the web page.
+    // A new player always starts as a free agent (not drafted, no team).
+    [HttpPost]
+    public async Task<ActionResult<Player>> Create(CreatePlayerRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Name) || string.IsNullOrWhiteSpace(request.Position))
+            return BadRequest(new { error = "name and position are required." });
+
+        var player = new Player
+        {
+            Name = request.Name.Trim(),
+            Position = request.Position.Trim().ToUpperInvariant(),   // "wr" -> "WR"
+            IsDrafted = false,
+            TeamId = null
+        };
+
+        _db.Players.Add(player);
+        await _db.SaveChangesAsync();   // SQL Server gives the new PlayerId here
+
+        return CreatedAtAction(nameof(GetById), new { id = player.PlayerId }, player);
+    }
+
+    // DELETE /players/9
+    // Added by Henry: we only delete free agents. If the player is still on a team,
+    // Team Service would keep counting him, so the user has to release him first.
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var player = await _db.Players.FindAsync(id);
+        if (player == null) return NotFound(new { error = $"Player {id} not found." });
+
+        if (player.IsDrafted)
+            return BadRequest(new { error = $"Player {id} is on team {player.TeamId}. Release him first." });
+
+        _db.Players.Remove(player);
+        await _db.SaveChangesAsync();
+        return NoContent();
+    }
+
     // POST /players/draft   body: { "playerId": 3, "teamId": 1 }
     [HttpPost("draft")]
     public async Task<ActionResult<Player>> Draft(DraftRequest request)
@@ -178,19 +218,25 @@ public class PlayersController : ControllerBase
 
         await _db.SaveChangesAsync();
 
-        try
+        // Note for Brooks (fixed by Henry): pastTeamId.Value crashes with an exception
+        // if a player is marked drafted but has no TeamId. The method should check
+        // pastTeamId.HasValue first and only notify Team Service when we know the team.
+        if (pastTeamId.HasValue)
         {
-            await _teams.NotifyAsync(
-                player.PlayerId,
-                pastTeamId.Value,
-                "released");
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(
-                ex,
-                "We failed to notify Team Service for player {PlayerId}",
-                player.PlayerId);
+            try
+            {
+                await _teams.NotifyAsync(
+                    player.PlayerId,
+                    pastTeamId.Value,
+                    "released");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "We failed to notify Team Service for player {PlayerId}",
+                    player.PlayerId);
+            }
         }
 
         return Ok(player);

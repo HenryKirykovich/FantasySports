@@ -29,6 +29,7 @@
         button { padding: 9px 14px; border: none; border-radius: 6px; background: var(--green); color: #fff; font-size: 14px; cursor: pointer; }
         button:hover { filter: brightness(1.1); }
         button.secondary { background: #546e7a; }
+        button.danger { background: var(--red); }
         .results { margin-top: 10px; font-size: 14px; }
         .msg { padding: 8px 10px; border-radius: 6px; margin-bottom: 8px; }
         .msg.ok { background: var(--green-light); color: var(--green); }
@@ -69,6 +70,15 @@
                 <input type="number" id="roster-team-id" placeholder="Team ID">
                 <button onclick="viewRoster()">View Roster</button>
             </div>
+            <div class="row">
+                <input type="number" id="rename-team-id" placeholder="Team ID">
+                <input type="text" id="rename-team-name" placeholder="New name">
+                <button onclick="renameTeam()">Rename</button>
+            </div>
+            <div class="row">
+                <input type="number" id="delete-team-id" placeholder="Team ID">
+                <button class="danger" onclick="deleteTeam()">Delete Team</button>
+            </div>
             <div class="results" id="team-results"></div>
         </section>
 
@@ -79,6 +89,11 @@
             <div class="row">
                 <button class="secondary" onclick="listPlayers()">List Players</button>
             </div>
+            <div class="row">
+                <input type="text" id="new-player-name" placeholder="New player name">
+                <input type="text" id="new-player-pos" placeholder="Pos (QB)" style="max-width:90px">
+                <button onclick="addPlayer()">Add Player</button>
+            </div>
             <form id="draft-player-form">
                 <input type="number" id="player-id" placeholder="Player ID" required>
                 <input type="number" id="team-id" placeholder="Team ID" required>
@@ -88,6 +103,10 @@
                 <input type="number" id="release-player-id" placeholder="Player ID" required>
                 <button type="submit">Release Player</button>
             </form>
+            <div class="row">
+                <input type="number" id="delete-player-id" placeholder="Player ID">
+                <button class="danger" onclick="deletePlayer()">Delete Player</button>
+            </div>
             <div class="results" id="player-results"></div>
         </section>
 
@@ -205,10 +224,58 @@
         } catch (ex) { show("team-results", err(ex.message)); }
     }
 
+    // Rename a team: PUT /teams/{id} (this is the "update" from the assignment)
+    async function renameTeam() {
+        const id = document.getElementById("rename-team-id").value;
+        const teamName = document.getElementById("rename-team-name").value;
+        if (!id || !teamName.trim()) { show("team-results", err("Enter a team ID and a new name.")); return; }
+        try {
+            const team = await api("PUT", `${TEAM_URL}/teams/${id}`, { teamName });
+            show("team-results", ok(`Team ${team.teamId} is now "${team.teamName}".`));
+        } catch (ex) { show("team-results", err(ex.message)); }
+    }
+
+    // Delete a team (Team Service refuses if the team still has players)
+    async function deleteTeam() {
+        const id = document.getElementById("delete-team-id").value;
+        if (!id) { show("team-results", err("Enter a team ID first.")); return; }
+        if (!confirm(`Delete team ${id}?`)) return;
+        try {
+            await api("DELETE", `${TEAM_URL}/teams/${id}`);
+            show("team-results", ok(`Team ${id} deleted.`));
+            document.getElementById("delete-team-id").value = "";
+        } catch (ex) { show("team-results", err(ex.message)); }
+    }
+
     // ===== Player Service =====
     async function listPlayers() {
         try { show("player-results", table(await api("GET", `${PLAYER_URL}/players`), playerColumns)); }
         catch (ex) { show("player-results", err(ex.message)); }
+    }
+
+    // Add a new free agent to the player pool: POST /players
+    async function addPlayer() {
+        const name = document.getElementById("new-player-name").value;
+        const position = document.getElementById("new-player-pos").value;
+        if (!name.trim() || !position.trim()) { show("player-results", err("Enter a name and a position.")); return; }
+        try {
+            const player = await api("POST", `${PLAYER_URL}/players`, { name, position });
+            show("player-results", ok(`${player.name} (${player.position}) added with ID ${player.playerId}.`));
+            document.getElementById("new-player-name").value = "";
+            document.getElementById("new-player-pos").value = "";
+        } catch (ex) { show("player-results", err(ex.message)); }
+    }
+
+    // Delete a player: DELETE /players/{id} (only free agents can be deleted)
+    async function deletePlayer() {
+        const id = document.getElementById("delete-player-id").value;
+        if (!id) { show("player-results", err("Enter a player ID first.")); return; }
+        if (!confirm(`Delete player ${id}?`)) return;
+        try {
+            await api("DELETE", `${PLAYER_URL}/players/${id}`);
+            show("player-results", ok(`Player ${id} deleted.`));
+            document.getElementById("delete-player-id").value = "";
+        } catch (ex) { show("player-results", err(ex.message)); }
     }
 
     document.getElementById("draft-player-form").addEventListener("submit", async (e) => {

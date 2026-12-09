@@ -1,4 +1,3 @@
-
 using Microsoft.AspNetCore.Mvc;
 using PerformanceService.Clients;
 using PerformanceService.Data;
@@ -6,6 +5,7 @@ using PerformanceService.Models;
 
 namespace PerformanceService.Controllers;
 
+// Routes must match docs/CONTRACT.md exactly (the web page calls POST /competitions/simulate).
 [ApiController]
 [Route("competitions")]
 public class CompetitionsController : ControllerBase
@@ -24,6 +24,7 @@ public class CompetitionsController : ControllerBase
         _logger = logger;
     }
 
+    // POST /competitions/simulate  (no body)
     [HttpPost("simulate")]
     public async Task<IActionResult> Simulate()
     {

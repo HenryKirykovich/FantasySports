@@ -30,3 +30,14 @@ Content-Type: application/json
 X-Api-Key: {{apiKey}}
 
 { "playerId": 1 }
+
+### Add a new player (free agent)
+POST {{host}}/players
+Content-Type: application/json
+X-Api-Key: {{apiKey}}
+
+{ "name": "Alex Green", "position": "WR" }
+
+### Delete player 9 (only if he is a free agent)
+DELETE {{host}}/players/9
+X-Api-Key: {{apiKey}}

@@ -80,6 +80,11 @@ public class TeamsController : ControllerBase
         var team = await _db.Teams.FindAsync(id);
         if (team == null) return NotFound(new { error = $"Team {id} not found." });
 
+        // Don't delete a team that still has players: Player Service would keep
+        // their TeamId pointing to a team that doesn't exist anymore.
+        if (team.PlayerCount > 0)
+            return BadRequest(new { error = $"Team {id} still has {team.PlayerCount} player(s). Release them first." });
+
         _db.Teams.Remove(team);
         await _db.SaveChangesAsync();
         return NoContent();   // 204 = done, nothing to return

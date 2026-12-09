@@ -30,7 +30,7 @@ and keeps its own migrations history table in its own schema.
 | GET | `/teams/{id}` | — | `Team` or 404 |
 | POST | `/teams` | `{ "teamName": "Eagles" }` | 201 `Team` |
 | PUT | `/teams/{id}` | `{ "teamName": "Hawks" }` | `Team` |
-| DELETE | `/teams/{id}` | — | 204 |
+| DELETE | `/teams/{id}` | — | 204 (400 if the team still has players) |
 | GET | `/teams/{id}/roster` | — | `{ team, players: [Player], playerServiceAvailable, message }` |
 | POST | `/teams/notifications` | `{ "playerId": 3, "teamId": 1, "action": "drafted" \| "released" }` | `Team` |
 
@@ -46,6 +46,8 @@ Calls: **Player Service** `GET /players?teamId={id}` for the roster.
 | GET | `/players?teamId=1` | — | players of team 1 |
 | GET | `/players?drafted=true` | — | drafted players only |
 | GET | `/players/{id}` | — | `Player` or 404 |
+| POST | `/players` | `{ "name": "Alex Green", "position": "WR" }` | 201 `Player` (new free agent) |
+| DELETE | `/players/{id}` | — | 204 (400 if the player is still on a team) |
 | POST | `/players/draft` | `{ "playerId": 3, "teamId": 1 }` | `Player` (400 if already drafted or team not found) |
 | POST | `/players/release` | `{ "playerId": 3 }` | `Player` (400 if not drafted) |
 

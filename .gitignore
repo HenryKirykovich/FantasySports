@@ -482,3 +482,7 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Personal notes with secrets (never commit)
+Password.txt
+*secret*.txt
